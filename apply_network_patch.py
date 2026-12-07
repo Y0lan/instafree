@@ -4,9 +4,12 @@
 Instagram routes every API request through
 ``com.instagram.api.tigon.TigonServiceLayer#startRequest``.  That class and
 method keep their real names across releases (they are excluded from the
-obfuscation map), so they are a stable anchor.
+obfuscation map), so they are a stable anchor.  Since Instagram 451,
+``startRequest`` is a Systrace wrapper and the body lives in
+``startRequestInternal``, so every method whose name starts with
+``startRequest`` is searched.
 
-Inside ``startRequest`` the request URI is loaded out of the request object
+Inside that body the request URI is loaded out of the request object
 with an ``iget-object`` of type ``Ljava/net/URI;``, inside a try block that
 already catches ``IOException``.  We insert a call to
 ``InstaFreeHooks.throwIfBlocked(URI)`` right after that load: blocked requests
@@ -26,7 +29,7 @@ HOOK_METHOD = "throwIfBlocked(Ljava/net/URI;)V"
 TIGON_RELPATH = os.path.join(
     "com", "instagram", "api", "tigon", "TigonServiceLayer.smali"
 )
-TARGET_METHOD = "startRequest"
+TARGET_PREFIX = "startRequest"
 
 # `iget-object <dst>, <obj>, L...;-><field>:Ljava/net/URI;`
 URI_LOAD_RE = re.compile(
@@ -67,11 +70,14 @@ def method_spans(lines):
 def pick_injection_point(lines):
     """Return (line_index, register) for the URI load to hook, or None.
 
-    Preference order: a URI load inside a try block in ``startRequest``, then
-    any URI load in ``startRequest``, then any URI load inside a try block.
+    Preference order: a URI load inside a try block in
+    ``startRequestInternal``, then inside a try block in any other
+    ``startRequest*`` method, then any URI load in such a method.  A URI load
+    anywhere else is not used: logQPL and makeTigonRequest also load the URI,
+    but they run outside the IOException try of ``startRequestInternal``, so
+    the IOException of a blocked request would escape and crash the app.
     """
     in_start_request = []
-    in_try_anywhere = []
 
     for name, start, end in method_spans(lines):
         seen_try = False
@@ -84,18 +90,15 @@ def pick_injection_point(lines):
             if not match:
                 continue
             hit = (index, match.group(1))
-            if name == TARGET_METHOD:
-                in_start_request.append((seen_try, hit))
-            elif seen_try:
-                in_try_anywhere.append(hit)
+            if name.startswith(TARGET_PREFIX):
+                in_start_request.append((name, seen_try, hit))
 
-    for seen_try, hit in in_start_request:
-        if seen_try:
-            return hit
+    for wanted in (lambda name: name == TARGET_PREFIX + "Internal", lambda name: True):
+        for name, seen_try, hit in in_start_request:
+            if seen_try and wanted(name):
+                return hit
     if in_start_request:
-        return in_start_request[0][1]
-    if in_try_anywhere:
-        return in_try_anywhere[0]
+        return in_start_request[0][2]
     return None
 
 
@@ -109,7 +112,7 @@ def patch(path):
 
     point = pick_injection_point(lines)
     if point is None:
-        print("  Error: no java.net.URI field load found in %s" % path)
+        print("  Error: no java.net.URI field load in a %s* method of %s" % (TARGET_PREFIX, path))
         print("  Instagram may have restructured TigonServiceLayer; the hook")
         print("  needs a new injection point before this version can be patched.")
         return False

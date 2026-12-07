@@ -17,15 +17,28 @@ upstream would actually cost.
 | Settings | defaults compiled in | in-app settings page, long-press the Home tab |
 | License | Unlicense | GPLv3 |
 
-Upstream's last release targets Instagram 444.0.0.46.85.
+Both projects target Instagram 457.0.0.55.73 (upstream release
+v457-0-0-55-73-1).
 
 ## What upstream added that InstaFree now also has
 
-Both of these were ported into the smali toolkit rather than pulled in as code:
+These were ported into the smali toolkit rather than pulled in as code:
 
 - **A wider block list.** Ads injected into the feed, stories, profile, DMs and
   Explore; suggested-account recommendations; client logging, "seen" receipts and
-  usage stats; shopping and commerce preloads.
+  usage stats; shopping and commerce preloads. The telemetry part follows
+  upstream's 456 measurements: Pigeon/Falco batches go to `/pigeon_nest` and
+  `/logging_client_events`, which the older `/logging/` rule does not match;
+  that rule stays as a catch-all. `/launcher/mobileconfiglogging/` is blocked
+  too; the config fetches next to it are not. Unlike upstream, InstaFree has
+  no telemetry switch, so it leaves out `/news/log/` (on 457 it also carries
+  Hide on notifications) and `/fbevents.js` (only the app's pre-download of
+  the pixel goes through this hook). Like upstream,
+  `/discover/surface_with_su/` is not blocked, because it also carries a
+  profile's mutual followers.
+- **The `startRequestInternal` anchor.** Since Instagram 451, `startRequest` is
+  only a Systrace wrapper. The network hook now looks in every `startRequest*`
+  method and fails the build instead of hooking an unrelated method.
 - **The deep-link signature bypass.** Instagram checks its own signing
   certificate before following a link into its content, so a re-signed build
   dropped shared links to the home feed. Both projects force that check to pass.

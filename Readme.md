@@ -34,7 +34,7 @@ You have two options:
 | **Reels Feed** | Blocked | Network-level blocking |
 | **Stories Tray** | Blocked | Stories tray removed from the homepage |
 | **Ads** | Blocked | Sponsored units in feed, stories, profile, DMs and Explore |
-| **Suggested Accounts** | Blocked | "Suggested for you", chaining and friend recommendations |
+| **Suggested Accounts** | Blocked | "Suggested for you", chaining and friend recommendations. The "For you" list on a profile's followers screen still shows, because the same request loads the Mutual tab |
 | **Analytics & Telemetry** | Blocked | Client logging, "seen" receipts and usage stats |
 | **Shopping** | Blocked | Commerce and shopping preloads |
 
