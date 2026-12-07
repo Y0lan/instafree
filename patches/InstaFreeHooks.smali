@@ -159,6 +159,8 @@
 
 
 # Suggested-account and "recommended for you" surfaces
+# /discover/surface_with_su/ stays allowed: the same response carries a
+# profile's mutual followers, so blocking it empties the "Mutual" tab.
 .method private static isSuggestedAccounts(Ljava/lang/String;)Z
     .locals 2
 
@@ -193,11 +195,6 @@
     if-nez v1, :cond_match
 
     const-string v0, "/discover/recs_from_friends_user_info/"
-    invoke-virtual {p0, v0}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
-    move-result v1
-    if-nez v1, :cond_match
-
-    const-string v0, "/discover/surface_with_su/"
     invoke-virtual {p0, v0}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
     move-result v1
     if-nez v1, :cond_match
@@ -281,6 +278,25 @@
     if-nez v1, :cond_match
 
     const-string v0, "/api/v1/stats/"
+    invoke-virtual {p0, v0}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+    move-result v1
+    if-nez v1, :cond_match
+
+    # Pigeon/Falco event batches and experiment-flag logs (paths from
+    # upstream FeurStagram, checked against Instagram 457). /news/log/ is
+    # left alone: on 457 it also carries Hide and the inline actions of
+    # activity-feed notifications.
+    const-string v0, "/pigeon_nest"
+    invoke-virtual {p0, v0}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+    move-result v1
+    if-nez v1, :cond_match
+
+    const-string v0, "/logging_client_events"
+    invoke-virtual {p0, v0}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+    move-result v1
+    if-nez v1, :cond_match
+
+    const-string v0, "/launcher/mobileconfiglogging/"
     invoke-virtual {p0, v0}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
     move-result v1
     if-nez v1, :cond_match
